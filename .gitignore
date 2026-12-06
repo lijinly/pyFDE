@@ -1,0 +1,24 @@
+# WorkBuddy 项目数据（本地记忆，不入库）
+.workbuddy/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# 临时文件
+*.tmp
+*.log
+*.bak
