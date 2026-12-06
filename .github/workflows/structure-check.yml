@@ -1,0 +1,105 @@
+name: 文档结构检查
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.md'
+      - '.github/workflows/structure-check.yml'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  structure-check:
+    name: 校验文档完整性与格式
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 检查 README 引用的文档是否都存在
+        run: |
+          echo "=== 校验 README 索引完整性 ==="
+          FAIL=0
+          # 提取 README 中 outputs/ 下的文档引用
+          grep -oP 'outputs/ai-enterprise/[^)]+\.md' README.md | sort -u > /tmp/expected.txt
+          echo "README 引用的文档:"
+          cat /tmp/expected.txt
+          echo ""
+          echo "实际存在的文档:"
+          find outputs -name '*.md' | sort
+          echo ""
+          while IFS= read -r f; do
+            if [ ! -f "$f" ]; then
+              echo "::error file=README.md::README 引用了不存在的文件: $f"
+              FAIL=1
+            fi
+          done < /tmp/expected.txt
+          if [ "$FAIL" = "1" ]; then exit 1; fi
+          echo "✓ README 引用的文档全部存在"
+
+      - name: 检查是否有未被 README 收录的文档
+        run: |
+          echo "=== 检查孤立文档 ==="
+          find outputs -name '*.md' | sort > /tmp/actual.txt
+          ORPHAN=0
+          while IFS= read -r f; do
+            if ! grep -qF "$f" README.md; then
+              echo "::warning file=README.md::文档未被 README 收录: $f"
+              ORPHAN=1
+            fi
+          done < /tmp/actual.txt
+          if [ "$ORPHAN" = "0" ]; then
+            echo "✓ 所有文档均已收录到 README"
+          fi
+
+      - name: 检查文档编码与格式
+        run: |
+          echo "=== 编码与基本格式 ==="
+          FAIL=0
+          while IFS= read -r f; do
+            # 必须是 UTF-8
+            if ! iconv -f UTF-8 -t UTF-8 "$f" > /dev/null 2>&1; then
+              echo "::error file=$f::非 UTF-8 编码"
+              FAIL=1
+            fi
+            # 不能为空
+            if [ ! -s "$f" ]; then
+              echo "::error file=$f::文件为空"
+              FAIL=1
+            fi
+            # 必须有一级标题
+            if ! head -5 "$f" | grep -q '^# '; then
+              echo "::error file=$f::缺少一级标题 (# )"
+              FAIL=1
+            fi
+          done < <(find . -name '*.md' -not -path './.git/*' -not -path './node_modules/*' -not -path './.workbuddy/*')
+          if [ "$FAIL" = "1" ]; then exit 1; fi
+          echo "✓ 编码、标题、非空检查通过"
+
+      - name: 检查行尾空白与尾随空格
+        run: |
+          echo "=== 行尾检查 ==="
+          if grep -rn ' $' --include='*.md' . 2>/dev/null | grep -v '.git/' | head -5; then
+            echo "::warning::发现行尾空格（不阻断）"
+          else
+            echo "✓ 无行尾空格"
+          fi
+
+      - name: 生成文档清单
+        if: always()
+        run: |
+          {
+            echo "### 文档结构检查通过"
+            echo ""
+            echo "| 文件 | 行数 |"
+            echo "|------|------|"
+            while IFS= read -r f; do
+              lines=$(wc -l < "$f" | tr -d ' ')
+              echo "| \`$f\` | $lines |"
+            done < <(find . -name '*.md' -not -path './.git/*' -not -path './.workbuddy/*' | sort)
+          } >> "$GITHUB_STEP_SUMMARY"

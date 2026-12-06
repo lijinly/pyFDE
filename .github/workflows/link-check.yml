@@ -1,0 +1,76 @@
+name: Markdown 链接检查
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.md'
+      - '.github/workflows/link-check.yml'
+  pull_request:
+    branches: [main]
+  schedule:
+    # 每周一 02:00（UTC）检查外部链接是否失效
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  link-check:
+    name: 检查 Markdown 链接
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 安装 markdown-link-check
+        run: npm install -g markdown-link-check
+
+      - name: 检查内部链接与锚点
+        id: internal
+        run: |
+          echo "=== 内部链接检查 ==="
+          FAIL=0
+          while IFS= read -r file; do
+            # 提取相对路径链接（排除 http/https/mailto）
+            grep -oP '\]\((?!https?://|mailto:|#)[^)]+\)' "$file" 2>/dev/null \
+              | sed 's/^](//; s/)$//' \
+              | while IFS= read -r link; do
+                  # 去掉锚点与标题部分
+                  target="${link%%#*}"
+                  [ -z "$target" ] && continue
+                  dir=$(dirname "$file")
+                  # 处理 URL 编码的中文路径
+                  decoded=$(printf '%b' "${target//%/\\x}")
+                  if [ ! -e "$dir/$decoded" ] && [ ! -e "$decoded" ]; then
+                    echo "::error file=$file::断链: $link"
+                    echo "FAIL=1" >> "$GITHUB_ENV"
+                  fi
+                done
+          done < <(find . -name '*.md' -not -path './.git/*')
+          if [ -n "$FAIL" ]; then exit 1; fi
+
+      - name: 检查外部链接
+        run: |
+          echo "=== 外部链接检查（忽略失效可重试的站点）==="
+          find . -name '*.md' -not -path './.git/*' > /tmp/mdfiles.txt
+          markdown-link-check \
+            --config .github/mlc-config.json \
+            --verbose \
+            $(cat /tmp/mdfiles.txt | tr '\n' ' ')
+
+      - name: 汇总报告
+        if: always()
+        run: |
+          echo "### Markdown 链接检查结果" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 检查文件数: $(find . -name '*.md' -not -path './.git/*' | wc -l)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 内部链接: 已校验" >> "$GITHUB_STEP_SUMMARY"
+          echo "- 外部链接: 见日志" >> "$GITHUB_STEP_SUMMARY"

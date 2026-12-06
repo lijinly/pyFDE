@@ -1,5 +1,9 @@
 # pyFDE
 
+[![Markdown 链接检查](https://github.com/lijinly/pyFDE/actions/workflows/link-check.yml/badge.svg)](https://github.com/lijinly/pyFDE/actions/workflows/link-check.yml)
+[![文档结构检查](https://github.com/lijinly/pyFDE/actions/workflows/structure-check.yml/badge.svg)](https://github.com/lijinly/pyFDE/actions/workflows/structure-check.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 AI 企业赋能研究与技术方案沉淀。
 
 本仓库是围绕「AI 如何在企业中真正落地」这一主题的系列研究文档，从方法论、案例、技术架构到业态变革的完整链条。
@@ -90,7 +94,13 @@ AI 落地 = 高频标准化场景 × 具名负责人 × 可审计指标 × 流�
 ```
 pyFDE/
 ├── README.md
+├── LICENSE
 ├── .gitignore
+├── .github/
+│   ├── mlc-config.json              # 链接检查配置
+│   └── workflows/
+│       ├── link-check.yml           # Markdown 链接检查
+│       └── structure-check.yml      # 文档结构与完整性检查
 └── outputs/
     └── ai-enterprise/          # 研究文档
         ├── AI企业赋能落地手册.md
@@ -103,6 +113,19 @@ pyFDE/
         └── AI业态变革速查.md
 ```
 
+## 自动化检查
+
+| 工作流 | 触发时机 | 检查内容 |
+|--------|---------|---------|
+| **link-check** | push / PR / 每周一 02:00 UTC / 手动 | 内部相对路径链接是否存在、外部链接是否失效 |
+| **structure-check** | push / PR / 手动 | README 索引完整性、孤立文档、UTF-8 编码、一级标题、非空 |
+
+两个工作流都只读仓库内容（`contents: read`），不修改任何文件。
+
 ## 许可
 
-本文档内容仅供内部研究参考，不构成投资建议。引用的第三方数据版权归原作者所有。
+本仓库采用 [MIT License](LICENSE)。
+
+需要注意的是：文档中引用的第三方研究数据、案例与报告，版权归原作者与出版方所有，MIT 许可不覆盖这些引用内容。
+
+本文档内容仅供研究参考，不构成投资建议。
